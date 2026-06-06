@@ -1,45 +1,57 @@
-import { useState, useEffect } from 'react'
-import axios from 'axios'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, AuthContext } from './context/AuthContext';
+import { useContext } from 'react';
+
+// Import Pages
+import Landing from './pages/Landing';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import Home from './pages/Home';
+import ListPlant from './pages/ListPlant';
+
+// Protected Route Component - Users must be logged in
+const ProtectedRoute = ({ children }) => {
+  const { token } = useContext(AuthContext);
+  if (!token) return <Navigate to="/login" replace />;
+  return children;
+};
+
+// Public Route - Redirect to marketplace ONLY if already logged in (for login/register pages)
+const PublicRoute = ({ children }) => {
+  const { token } = useContext(AuthContext);
+  if (token) return <Navigate to="/marketplace" replace />;
+  return children;
+};
 
 function App() {
-  const [status, setStatus] = useState('Connecting to Django...')
-  const [plants, setPlants] = useState([])
-
-  useEffect(() => {
-    // Test connection
-    axios.get('/api/health/')
-      .then(res => setStatus(res.data.message))
-      .catch(err => setStatus('Failed to connect!'))
-
-    // Fetch plants
-    axios.get('/api/plants/')
-      .then(res => setPlants(res.data))
-      .catch(err => console.error(err))
-  }, [])
-
   return (
-    <div className="min-h-screen bg-green-50 p-8 font-sans">
-      <div className="max-w-2xl mx-auto bg-white p-6 rounded-lg shadow-md">
-        <h1 className="text-3xl font-bold text-green-800 mb-2">🌱 PlantSwap MVP</h1>
-        <p className="text-gray-600 mb-6">Status: <span className="font-semibold">{status}</span></p>
-        
-        <h2 className="text-xl font-semibold text-green-700 mb-4">Available Plants</h2>
-        {plants.length === 0 ? (
-          <p className="text-gray-500">Wala pang naka-list na plants. Mag-add sa Django Admin!</p>
-        ) : (
-          <div className="grid gap-4">
-            {plants.map(plant => (
-              <div key={plant.id} className="border border-green-200 p-4 rounded hover:shadow-lg transition">
-                <h3 className="font-bold text-lg text-green-900">{plant.name}</h3>
-                <p className="text-gray-600 text-sm">{plant.description}</p>
-                <p className="text-green-600 font-bold mt-2">₱{plant.price}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  )
+    <AuthProvider>
+      <Router>
+        <Routes>
+          {/* PUBLIC LANDING ROUTE 
+            Inalis ang PublicRoute wrapper para laging pwedeng ma-access ang Landing Page
+          */}
+          <Route path="/" element={<Landing />} />
+          
+          {/* AUTHENTICATION ROUTES (Protected from logged-in users) */}
+          <Route path="/login" element={
+            <PublicRoute><Login /></PublicRoute>
+          } />
+          <Route path="/register" element={
+            <PublicRoute><Register /></PublicRoute>
+          } />
+          
+          {/* PROTECTED APP ROUTES (Requires a valid token) */}
+          <Route path="/marketplace" element={
+            <ProtectedRoute><Home /></ProtectedRoute>
+          } />
+          <Route path="/list-plant" element={
+            <ProtectedRoute><ListPlant /></ProtectedRoute>
+          } />
+        </Routes>
+      </Router>
+    </AuthProvider>
+  );
 }
 
-export default App
+export default App;
